@@ -4,39 +4,22 @@ import InputBase from './InputBase.vue';
 import { calculateDamage } from '../lib/damage-calculator';
 import type { FinalDamageForm, Buff, CharacterAtkStats } from '../constants/type';
 
-const defaultForm = {
+const formData = reactive<FinalDamageForm>({
   atkStats: {
     baseAtk: 0,
     formationAtkBonusPercent: 0,
     petAtkBonusPercent: 0,
     statAtk: 0,
     flatPetAtk: 0
-  } as CharacterAtkStats,
+  },
   critDamagePercent: 0,
-  specificAtkBuffs: [] as Buff[],
+  specificAtkBuffs: [],
   skillMultiplierPercent: 0,
-  damageBonusBuffs: [] as Buff[],
+  damageBonusBuffs: [],
   isWeaknessHit: false
-}
-
-const formData = reactive<FinalDamageForm>(defaultForm);
-
-// Temporary buff inputs for easier form handling
-const tempBuffs = reactive({
-  specificAtkBuff: { note: 'Specific ATK Buff', valuePercent: 0 },
-  damageBonusBuff: { note: 'Damage Bonus', valuePercent: 0 }
 });
 
 const calculatedDamage = computed(() => {
-  // Update buffs arrays from temp inputs
-  formData.specificAtkBuffs = tempBuffs.specificAtkBuff.valuePercent > 0 
-    ? [tempBuffs.specificAtkBuff] 
-    : [];
-  
-  formData.damageBonusBuffs = tempBuffs.damageBonusBuff.valuePercent > 0 
-    ? [tempBuffs.damageBonusBuff] 
-    : [];
-
   try {
     return Math.round(calculateDamage(formData));
   } catch (error) {
@@ -45,12 +28,43 @@ const calculatedDamage = computed(() => {
   }
 });
 
-const resetForm = () => {
-  Object.assign(formData, defaultForm);
+// Buff management functions
+const addSpecificAtkBuff = () => {
+  formData.specificAtkBuffs.push({
+    note: '',
+    valuePercent: 0
+  });
+};
 
-  Object.assign(tempBuffs, {
-    specificAtkBuff: { note: 'Specific ATK Buff', valuePercent: 0 },
-    damageBonusBuff: { note: 'Damage Bonus', valuePercent: 0 }
+const removeSpecificAtkBuff = (index: number) => {
+  formData.specificAtkBuffs.splice(index, 1);
+};
+
+const addDamageBonusBuff = () => {
+  formData.damageBonusBuffs.push({
+    note: '',
+    valuePercent: 0
+  });
+};
+
+const removeDamageBonusBuff = (index: number) => {
+  formData.damageBonusBuffs.splice(index, 1);
+};
+
+const resetForm = () => {
+  Object.assign(formData, {
+    atkStats: {
+      baseAtk: 0,
+      formationAtkBonusPercent: 0,
+      petAtkBonusPercent: 0,
+      statAtk: 0,
+      flatPetAtk: 0
+    },
+    critDamagePercent: 0,
+    specificAtkBuffs: [],
+    skillMultiplierPercent: 0,
+    damageBonusBuffs: [],
+    isWeaknessHit: false
   });
 };
 </script>
@@ -68,68 +82,173 @@ const resetForm = () => {
       <h3>Damage Calculator</h3>
 
       <form class="form">
-        <!-- Character Attack Stats Section -->
-        <div class="form-section">
-          <h4 class="section-title">Character Stats</h4>
-          
-          <InputBase 
-            v-model="formData.atkStats.baseAtk" 
-            title="Base Attack" 
-            placeholder="Enter base attack value"
-          />
+        <!-- Two Column Section: Character Stats & Skill/Damage -->
+        <div class="two-column-section">
+          <!-- Character Attack Stats Section -->
+          <div class="form-section">
+            <h4 class="section-title">Character Stats</h4>
+            
+            <InputBase 
+              v-model="formData.atkStats.baseAtk" 
+              title="Base Attack" 
+              placeholder="Enter base attack value"
+            />
 
-          <InputBase 
-            v-model="formData.atkStats.statAtk" 
-            title="Stat Attack" 
-            placeholder="Attack from character stats"
-          />
+            <InputBase 
+              v-model="formData.atkStats.statAtk" 
+              title="Stat Attack" 
+              placeholder="Attack from character stats"
+            />
 
-          <InputBase 
-            v-model="formData.atkStats.formationAtkBonusPercent" 
-            title="Formation ATK Bonus %" 
-            placeholder="Formation attack bonus percentage"
-          />
+            <InputBase 
+              v-model="formData.atkStats.formationAtkBonusPercent" 
+              title="Formation ATK Bonus %" 
+              placeholder="Formation attack bonus percentage"
+            />
 
-          <InputBase 
-            v-model="formData.atkStats.petAtkBonusPercent" 
-            title="Pet ATK Bonus %" 
-            placeholder="Pet attack bonus percentage"
-          />
+            <InputBase 
+              v-model="formData.atkStats.petAtkBonusPercent" 
+              title="Pet ATK Bonus %" 
+              placeholder="Pet attack bonus percentage"
+            />
 
-          <InputBase 
-            v-model="formData.atkStats.flatPetAtk" 
-            title="Flat Pet Attack" 
-            placeholder="Flat pet attack value"
-          />
+            <InputBase 
+              v-model="formData.atkStats.flatPetAtk" 
+              title="Flat Pet Attack" 
+              placeholder="Flat pet attack value"
+            />
+          </div>
+
+          <!-- Skill & Damage Section -->
+          <div class="form-section">
+            <h4 class="section-title">Skill & Damage</h4>
+            
+            <InputBase 
+              v-model="formData.skillMultiplierPercent" 
+              title="Skill Multiplier %" 
+              placeholder="e.g., 250 for 250%"
+            />
+
+            <InputBase 
+              v-model="formData.critDamagePercent" 
+              title="Critical Damage %" 
+              placeholder="e.g., 200 for 200%"
+            />
+          </div>
         </div>
 
-        <!-- Skill & Damage Section -->
-        <div class="form-section">
-          <h4 class="section-title">Skill & Damage</h4>
-          
-          <InputBase 
-            v-model="formData.skillMultiplierPercent" 
-            title="Skill Multiplier %" 
-            placeholder="e.g., 250 for 250%"
-          />
+        <div class="single-column-section">
+          <!-- Specific ATK Buffs Section -->
+          <div class="form-section">
+            <div class="section-header">
+              <h4 class="section-title">Specific ATK Buffs</h4>
+              <button 
+                type="button" 
+                class="add-btn" 
+                @click="addSpecificAtkBuff"
+                title="Add Specific ATK Buff"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                Add Buff
+              </button>
+            </div>
+            
+            <div v-if="formData.specificAtkBuffs.length === 0" class="empty-state">
+              <p>No specific ATK buffs added. Click "Add Buff" to add one.</p>
+            </div>
+            
+            <div v-else class="buff-list">
+              <div 
+                v-for="(buff, index) in formData.specificAtkBuffs" 
+                :key="index" 
+                class="buff-row"
+              >
+                <div class="buff-inputs">
+                  <InputBase 
+                    v-model="buff.note" 
+                    title="Buff Name" 
+                    placeholder="e.g., Physical ATK Buff"
+                    type="text"
+                  />
+                  <InputBase 
+                    v-model="buff.valuePercent" 
+                    title="Value %" 
+                    placeholder="e.g., 25"
+                  />
+                </div>
+                <button 
+                  type="button" 
+                  class="remove-btn" 
+                  @click="removeSpecificAtkBuff(index)"
+                  title="Remove this buff"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
 
-          <InputBase 
-            v-model="formData.critDamagePercent" 
-            title="Critical Damage %" 
-            placeholder="e.g., 200 for 200%"
-          />
-
-          <InputBase 
-            v-model="tempBuffs.specificAtkBuff.valuePercent" 
-            title="Specific ATK Buff %" 
-            placeholder="Physical/Magic ATK buff %"
-          />
-
-          <InputBase 
-            v-model="tempBuffs.damageBonusBuff.valuePercent" 
-            title="Damage Bonus %" 
-            placeholder="Additional damage bonus %"
-          />
+          <!-- Damage Bonus Buffs Section -->
+          <div class="form-section">
+            <div class="section-header">
+              <h4 class="section-title">Damage Bonus Buffs</h4>
+              <button 
+                type="button" 
+                class="add-btn" 
+                @click="addDamageBonusBuff"
+                title="Add Damage Bonus Buff"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                Add Buff
+              </button>
+            </div>
+            
+            <div v-if="formData.damageBonusBuffs.length === 0" class="empty-state">
+              <p>No damage bonus buffs added. Click "Add Buff" to add one.</p>
+            </div>
+            
+            <div v-else class="buff-list">
+              <div 
+                v-for="(buff, index) in formData.damageBonusBuffs" 
+                :key="index" 
+                class="buff-row"
+              >
+                <div class="buff-inputs">
+                  <InputBase 
+                    v-model="buff.note" 
+                    title="Buff Name" 
+                    placeholder="e.g., Skill Damage Bonus"
+                    type="text"
+                  />
+                  <InputBase 
+                    v-model="buff.valuePercent" 
+                    title="Value %" 
+                    placeholder="e.g., 15"
+                  />
+                </div>
+                <button 
+                  type="button" 
+                  class="remove-btn" 
+                  @click="removeDamageBonusBuff(index)"
+                  title="Remove this buff"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Options Section -->
@@ -156,7 +275,7 @@ const resetForm = () => {
 
 <style scoped>
 .calculator-container {
-  max-width: 800px;
+  max-width: 1000px;
   width: 100%;
   background: var(--bg-secondary);
   border: 1px solid var(--border);
@@ -225,6 +344,18 @@ const resetForm = () => {
   gap: var(--spacing-xl);
 }
 
+.two-column-section {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-xl);
+}
+
+.single-column-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xl);
+}
+
 .form-section {
   background: var(--bg-tertiary);
   border: 1px solid var(--border);
@@ -241,6 +372,100 @@ const resetForm = () => {
   border-bottom: 2px solid var(--border);
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-lg);
+}
+
+.section-header .section-title {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-sm) var(--spacing-md);
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.add-btn:hover {
+  background: var(--primary-dark);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
+}
+
+.empty-state {
+  text-align: center;
+  padding: var(--spacing-xl);
+  color: var(--text-muted);
+  font-style: italic;
+  background: var(--bg-secondary);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.buff-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.buff-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: all 0.2s ease;
+}
+
+.buff-row:hover {
+  border-color: var(--border-light);
+  box-shadow: var(--shadow-sm);
+}
+
+.buff-inputs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--spacing-md);
+}
+
+.remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: var(--error);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.remove-btn:hover {
+  background: #dc2626;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
 }
 
 .checkbox-group {
@@ -317,48 +542,10 @@ const resetForm = () => {
   transform: translateY(0);
 }
 
-/* Desktop Layout */
-@media (min-width: 1024px) {
-  .calculator-container {
-    max-width: 1200px;
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-    gap: var(--spacing-2xl);
-    padding: var(--spacing-2xl);
-  }
-  
-  .damage-display {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-  }
-  
-  .form {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--spacing-xl);
-  }
-  
-  .form-section:last-child {
-    grid-column: 1 / -1;
-  }
-}
-
 /* Tablet Layout */
 @media (min-width: 768px) and (max-width: 1023px) {
   .calculator-container {
     padding: var(--spacing-xl);
-  }
-  
-  .form {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--spacing-lg);
-  }
-  
-  .form-section:last-child {
-    grid-column: 1 / -1;
   }
 }
 
@@ -384,6 +571,34 @@ const resetForm = () => {
   
   .section-title {
     font-size: 1rem;
+  }
+  
+  .section-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-md);
+  }
+  
+  .buff-inputs {
+    grid-template-columns: 1fr;
+    gap: var(--spacing-sm);
+  }
+  
+  .buff-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .remove-btn {
+    align-self: flex-end;
+    width: auto;
+    padding: var(--spacing-xs) var(--spacing-sm);
+  }
+  
+  /* Mobile: Stack two-column section */
+  .two-column-section {
+    grid-template-columns: 1fr;
+    gap: var(--spacing-lg);
   }
 }
 
