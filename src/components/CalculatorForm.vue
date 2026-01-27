@@ -1,61 +1,62 @@
 <script setup lang="ts">
 import { reactive, computed } from 'vue';
 import InputBase from './InputBase.vue';
+import { calculateDamage } from '../lib/damage-calculator';
+import type { FinalDamageForm, Buff, CharacterAtkStats } from '../constants/type';
 
-interface FormData {
-  baseAttack: number;
-  skillPercentage: number;
-  buffPercentage: number;
-  criticalPercentage: number;
-  weaknessHit: boolean;
+const defaultForm = {
+  atkStats: {
+    baseAtk: 0,
+    formationAtkBonusPercent: 0,
+    petAtkBonusPercent: 0,
+    statAtk: 0,
+    flatPetAtk: 0
+  } as CharacterAtkStats,
+  critDamagePercent: 0,
+  specificAtkBuffs: [] as Buff[],
+  skillMultiplierPercent: 0,
+  damageBonusBuffs: [] as Buff[],
+  isWeaknessHit: false
 }
 
-const formData = reactive<FormData>({
-  baseAttack: 0,
-  skillPercentage: 0,
-  buffPercentage: 0,
-  criticalPercentage: 0,
-  weaknessHit: false,
-});
+const formData = reactive<FinalDamageForm>(defaultForm);
 
-const errors = reactive({
-  baseAttack: '',
-  skillPercentage: '',
-  criticalPercentage: '',
+// Temporary buff inputs for easier form handling
+const tempBuffs = reactive({
+  specificAtkBuff: { note: 'Specific ATK Buff', valuePercent: 0 },
+  damageBonusBuff: { note: 'Damage Bonus', valuePercent: 0 }
 });
 
 const calculatedDamage = computed(() => {
-  const skillMultiplier = 1 + formData.skillPercentage / 100;
-  const buffMultiplier = 1 + formData.buffPercentage / 100;
-  const criticalMultiplier = 1 + formData.criticalPercentage / 100;
-  const weaknessMultiplier = formData.weaknessHit ? 1.3 : 1;
+  // Update buffs arrays from temp inputs
+  formData.specificAtkBuffs = tempBuffs.specificAtkBuff.valuePercent > 0 
+    ? [tempBuffs.specificAtkBuff] 
+    : [];
+  
+  formData.damageBonusBuffs = tempBuffs.damageBonusBuff.valuePercent > 0 
+    ? [tempBuffs.damageBonusBuff] 
+    : [];
 
-  return Math.round(
-    formData.baseAttack *
-    skillMultiplier *
-    buffMultiplier *
-    criticalMultiplier *
-    weaknessMultiplier,
-  );
+  try {
+    return Math.round(calculateDamage(formData));
+  } catch (error) {
+    console.error('Damage calculation error:', error);
+    return 0;
+  }
 });
 
 const resetForm = () => {
-  Object.assign(formData, {
-    baseAttack: 0,
-    skillPercentage: 0,
-    buffPercentage: 0,
-    criticalPercentage: 0,
-    weaknessHit: false,
-  });
+  Object.assign(formData, defaultForm);
 
-  Object.keys(errors).forEach((key) => {
-    errors[key as keyof typeof errors] = '';
+  Object.assign(tempBuffs, {
+    specificAtkBuff: { note: 'Specific ATK Buff', valuePercent: 0 },
+    damageBonusBuff: { note: 'Damage Bonus', valuePercent: 0 }
   });
 };
 </script>
 
 <template>
-  <div class="calculator-container">
+  <div class="calculator-container animate-fade-in">
     <!-- Damage Result -->
     <div class="damage-display">
       <h3>Damage Result</h3>
@@ -66,24 +67,87 @@ const resetForm = () => {
     <div class="form-container">
       <h3>Damage Calculator</h3>
 
-      <form>
-        <InputBase v-model="formData.baseAttack" title="Base Attack" placeholder="Enter your base attack value" />
+      <form class="form">
+        <!-- Character Attack Stats Section -->
+        <div class="form-section">
+          <h4 class="section-title">Character Stats</h4>
+          
+          <InputBase 
+            v-model="formData.atkStats.baseAtk" 
+            title="Base Attack" 
+            placeholder="Enter base attack value"
+          />
 
-        <InputBase v-model="formData.skillPercentage" title="Skill Percentage" placeholder="e.g., 250" />
+          <InputBase 
+            v-model="formData.atkStats.statAtk" 
+            title="Stat Attack" 
+            placeholder="Attack from character stats"
+          />
 
-        <InputBase v-model="formData.buffPercentage" title="Buff Percentage" placeholder="e.g., 25" />
+          <InputBase 
+            v-model="formData.atkStats.formationAtkBonusPercent" 
+            title="Formation ATK Bonus %" 
+            placeholder="Formation attack bonus percentage"
+          />
 
-        <InputBase v-model="formData.criticalPercentage" title="Damage Critical Percentage" placeholder="e.g., 2.0" />
+          <InputBase 
+            v-model="formData.atkStats.petAtkBonusPercent" 
+            title="Pet ATK Bonus %" 
+            placeholder="Pet attack bonus percentage"
+          />
 
-        <div class="checkbox-group">
-          <label>
-            <input v-model="formData.weaknessHit" type="checkbox" />
-            Weakness Hit (+30% damage)
-          </label>
+          <InputBase 
+            v-model="formData.atkStats.flatPetAtk" 
+            title="Flat Pet Attack" 
+            placeholder="Flat pet attack value"
+          />
         </div>
 
-        <div>
-          <button type="button" @click="resetForm">Reset</button>
+        <!-- Skill & Damage Section -->
+        <div class="form-section">
+          <h4 class="section-title">Skill & Damage</h4>
+          
+          <InputBase 
+            v-model="formData.skillMultiplierPercent" 
+            title="Skill Multiplier %" 
+            placeholder="e.g., 250 for 250%"
+          />
+
+          <InputBase 
+            v-model="formData.critDamagePercent" 
+            title="Critical Damage %" 
+            placeholder="e.g., 200 for 200%"
+          />
+
+          <InputBase 
+            v-model="tempBuffs.specificAtkBuff.valuePercent" 
+            title="Specific ATK Buff %" 
+            placeholder="Physical/Magic ATK buff %"
+          />
+
+          <InputBase 
+            v-model="tempBuffs.damageBonusBuff.valuePercent" 
+            title="Damage Bonus %" 
+            placeholder="Additional damage bonus %"
+          />
+        </div>
+
+        <!-- Options Section -->
+        <div class="form-section">
+          <div class="checkbox-group">
+            <label class="checkbox-label">
+              <input 
+                v-model="formData.isWeaknessHit" 
+                type="checkbox" 
+                class="checkbox-input"
+              />
+              <span class="checkbox-text">Weakness Hit (+30% damage)</span>
+            </label>
+          </div>
+
+          <button type="button" class="reset-btn" @click="resetForm">
+            Reset All Values
+          </button>
         </div>
       </form>
     </div>
@@ -92,29 +156,24 @@ const resetForm = () => {
 
 <style scoped>
 .calculator-container {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3rem;
-  max-width: 1200px;
+  max-width: 800px;
   width: 100%;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(20px);
-  border-radius: 24px;
-  padding: 2.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: var(--spacing-xl);
+  box-shadow: var(--shadow-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xl);
 }
 
 .damage-display {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  background: linear-gradient(135deg, #667eea, #764ba2);
-  border-radius: 20px;
-  padding: 2rem;
-  color: white;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-xl);
   text-align: center;
+  color: white;
   position: relative;
   overflow: hidden;
 }
@@ -131,94 +190,110 @@ const resetForm = () => {
 }
 
 .damage-display h3 {
-  font-size: 1.2rem;
-  margin-bottom: 1rem;
+  font-size: 1rem;
+  margin-bottom: var(--spacing-md);
   opacity: 0.9;
   text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 0.1em;
   font-weight: 600;
 }
 
 .damage-value {
-  font-size: clamp(2.5rem, 6vw, 4rem);
+  font-size: clamp(2rem, 8vw, 3.5rem);
   font-weight: 800;
   line-height: 1;
-  text-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-  background: linear-gradient(135deg, #fff, #f0f9ff);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
   position: relative;
   z-index: 1;
 }
 
 .form-container {
-  display: flex;
-  flex-direction: column;
+  flex: 1;
 }
 
-.form-container h3 {
+.form-container > h3 {
   font-size: 1.5rem;
-  margin-bottom: 2rem;
-  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: var(--spacing-xl);
+  color: var(--text-primary);
   text-align: center;
   font-weight: 700;
 }
 
-form {
+.form {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--spacing-xl);
+}
+
+.form-section {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+}
+
+.section-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: var(--spacing-lg);
+  padding-bottom: var(--spacing-sm);
+  border-bottom: 2px solid var(--border);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .checkbox-group {
-  margin: 1.5rem 0;
-  padding: 1rem;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(10px);
+  padding: var(--spacing-lg);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: var(--spacing-lg);
 }
 
-.checkbox-group label {
+.checkbox-label {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  color: rgba(255, 255, 255, 0.9);
+  gap: var(--spacing-sm);
+  color: var(--text-primary);
   font-weight: 500;
   cursor: pointer;
   transition: color 0.2s ease;
 }
 
-.checkbox-group label:hover {
-  color: white;
+.checkbox-label:hover {
+  color: var(--primary);
 }
 
-input[type="checkbox"] {
+.checkbox-input {
   width: 18px;
   height: 18px;
-  accent-color: #667eea;
+  accent-color: var(--primary);
   cursor: pointer;
 }
 
-button {
-  padding: 1rem 2rem;
-  background: linear-gradient(135deg, #667eea, #764ba2);
+.checkbox-text {
+  font-size: 0.95rem;
+}
+
+.reset-btn {
+  width: 100%;
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: linear-gradient(135deg, var(--error), #dc2626);
   color: white;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius);
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-top: 1rem;
+  letter-spacing: 0.05em;
   position: relative;
   overflow: hidden;
 }
 
-button::before {
+.reset-btn::before {
   content: '';
   position: absolute;
   top: 0;
@@ -229,53 +304,102 @@ button::before {
   transition: left 0.5s ease;
 }
 
-button:hover::before {
+.reset-btn:hover::before {
   left: 100%;
 }
 
-button:hover {
+.reset-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+  box-shadow: var(--shadow-lg);
 }
 
-button:active {
+.reset-btn:active {
   transform: translateY(0);
 }
 
-@media (max-width: 768px) {
+/* Desktop Layout */
+@media (min-width: 1024px) {
   .calculator-container {
-    grid-template-columns: 1fr;
-    gap: 2rem;
-    padding: 1.5rem;
-    margin: 1rem;
+    max-width: 1200px;
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: var(--spacing-2xl);
+    padding: var(--spacing-2xl);
   }
-
+  
   .damage-display {
-    order: 2;
-    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
   }
-
-  .form-container {
-    order: 1;
+  
+  .form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-xl);
   }
-
-  .damage-value {
-    font-size: 2.5rem;
+  
+  .form-section:last-child {
+    grid-column: 1 / -1;
   }
 }
 
+/* Tablet Layout */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .calculator-container {
+    padding: var(--spacing-xl);
+  }
+  
+  .form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-lg);
+  }
+  
+  .form-section:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Mobile Optimizations */
+@media (max-width: 767px) {
+  .calculator-container {
+    margin: var(--spacing-md);
+    padding: var(--spacing-lg);
+    border-radius: var(--radius-lg);
+  }
+  
+  .damage-display {
+    padding: var(--spacing-lg);
+  }
+  
+  .damage-value {
+    font-size: clamp(1.75rem, 10vw, 2.5rem);
+  }
+  
+  .form-section {
+    padding: var(--spacing-md);
+  }
+  
+  .section-title {
+    font-size: 1rem;
+  }
+}
+
+/* Extra Small Mobile */
 @media (max-width: 480px) {
   .calculator-container {
-    padding: 1rem;
-    border-radius: 16px;
+    margin: var(--spacing-sm);
+    padding: var(--spacing-md);
   }
-
+  
   .damage-display {
-    padding: 1rem;
+    padding: var(--spacing-md);
   }
-
-  .damage-value {
-    font-size: 2rem;
+  
+  .form-section {
+    padding: var(--spacing-sm);
   }
 }
 </style>

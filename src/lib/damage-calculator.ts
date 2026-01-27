@@ -13,7 +13,7 @@ const calculateCharacterAtk = (stats: CharacterAtkStats): number => {
   
   const formationBonus = baseAtk * (formationAtkBonusPercent / PERCENT_DIVISOR);
   const petBonus = baseAtk * (petAtkBonusPercent / PERCENT_DIVISOR);
-  
+
   return statAtk + formationBonus + petBonus + flatPetAtk;
 };
 
@@ -37,8 +37,7 @@ export const calculateDamage = (form: FinalDamageForm): number => {
 
   // (ATK * SpecificBuff) * Skill multiplier * (1 + Crit + Bonus)
   let totalDamage = (totalAtk * (1 + specificAtkMultiplier)) 
-    * (1 + skillRatio) 
-    * (1 + critRatio + damageBonusMultiplier);
+    * skillRatio * (1 + critRatio) * (1 + damageBonusMultiplier);
 
   if (isWeaknessHit) {
     totalDamage *= WEAKNESS_MULTIPLIER;

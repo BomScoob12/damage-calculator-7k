@@ -5,10 +5,12 @@ interface Props {
   placeholder?: string;
   required?: boolean;
   error?: string;
+  type?: 'number' | 'text';
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  placeholder: ''
+  placeholder: '',
+  type: 'number'
 });
 
 const emit = defineEmits<{
@@ -18,7 +20,16 @@ const emit = defineEmits<{
 const handleInput = (event: Event) => {
   const target = event.target as HTMLInputElement;
   const value = target.value;
-  emit('update:modelValue', value);
+  
+  // Convert to number if it's a number input and value is not empty
+  if (props.type === 'number' && value !== '') {
+    const numValue = parseFloat(value);
+    emit('update:modelValue', isNaN(numValue) ? 0 : numValue);
+  } else if (props.type === 'number' && value === '') {
+    emit('update:modelValue', 0);
+  } else {
+    emit('update:modelValue', value);
+  }
 };
 </script>
 
@@ -26,7 +37,7 @@ const handleInput = (event: Event) => {
   <div class="input-group">
     <label class="label">{{ title }}</label>
     <input
-      type="number"
+      :type="type"
       step="any"
       :placeholder="placeholder"
       :value="modelValue"
